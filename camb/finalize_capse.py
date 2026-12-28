@@ -45,7 +45,7 @@ def main():
             description['theta_star_range'] = [value / 100. for value in theta_band['thetastar']]
         if {'w0_fld', 'wa_fld'} <= set(inputs):
             description['constraint'] = 'w0 + wa < 0'  # the generation drops the other draws
-        aligned = (spectrum_dir / 'x.npy').is_file()  # camb/training_cmb_isitide.py
+        aligned = (spectrum_dir / 'thetastar').is_dir()  # camb/training_cmb_isitide.py
         description.update(input=inputs, spectrum=spectrum,
                            representation='every ell, the network on ell theta_* / THETA_FID' if aligned
                            else 'dense low-ell plus Chebyshev-Lobatto nodes' if spectrum == 'EE' else 'Chebyshev-Lobatto nodes')

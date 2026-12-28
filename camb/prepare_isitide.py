@@ -48,8 +48,7 @@ def primordial(params, k):
 
 def no_wiggle(samples, z_pk, k_pk, n_workers=1):
     """pk_now per sample, (nz, nk): the filter is prepared once on the fiducial, then called per spectrum (as desilike's _bao_filter).
-    With n_workers > 1, each of n_workers spawned processes filters a contiguous chunk of the samples with its own filter, prepared
-    alike (the environment, OMP_NUM_THREADS included, is this process's): the result is the serial one."""
+    With n_workers > 1, that many processes share the samples."""
     if n_workers > 1 and len(samples) > 1:
         bounds = np.linspace(0, len(samples), min(n_workers, len(samples)) + 1).round().astype(int)
         chunks = [samples[start:stop] for start, stop in zip(bounds[:-1], bounds[1:])]

@@ -8,8 +8,8 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=32G
 
-# Finalizes the trained networks of <config> <run> of camb/isitide_config.sh for desilike's ACECosmology: the isitide leaves, then TT, TE and
-# EE (trained here, a few minutes each, as they need thetastar) and PP with the early_cdm settings of the samples. Then validates them on the held-out samples (<run_dir>/validation.json).
+# Finalizes the trained networks of <config> <run> of camb/isitide_config.sh for desilike's ACECosmology, training TT, TE and EE on the
+# way (a few minutes each; they need thetastar), and validates them on the held-out samples (<run_dir>/validation.json).
 # Usage: sbatch camb/finalize_validate_isitide.sh <config> <run> (or camb/submit_isitide.sh).
 
 source isitide_env.sh

@@ -22,6 +22,7 @@ def write_theta_leaf(path):
     np.save(path / 'weights.npy', np.array([1e-3, 0., 1e3, 0.]))
     np.save(path / 'inminmax.npy', np.array([[54.5, 77.]]))
     np.save(path / 'outminmax.npy', np.array([[0.01039, 0.01043]]))
+    (path / 'postprocessing.py').write_text('def postprocessing(input, output, emulator):\n    return output\n')
 
 
 def test_networks_serve_the_aligned_spectra(tmp_path):
