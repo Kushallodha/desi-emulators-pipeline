@@ -6,7 +6,27 @@ using AbstractCosmologicalEmulators
 
 
 
-function run_training(df, folder_output, nn_setup_path, lr_list, n_run, n_epoch, batchsize)
+function held_out_rows(row_samples, test_samples_path, folder_output)
+    """
+    Marks the rows of the held-out samples listed in test_samples_path (written by camb/prepare_isitide.py), so that every row
+    of one sample lands in the same split, and copies that file next to the weights.
+
+    Arguments:
+        'row_samples' -> The sample (directory name) of each row.
+        'test_samples_path' -> The file listing the held-out samples.
+        'folder_output' -> The folder path where the training weights and information will be stored.
+    """
+    test_samples = Set(String.(JSON.parsefile(test_samples_path)["samples"]))
+    missing_samples = setdiff(test_samples, Set(row_samples))
+    isempty(missing_samples) || error("$(length(missing_samples)) held-out samples of $(test_samples_path) are not in the training data")
+    rows = [sample in test_samples for sample in row_samples]
+    (any(rows) && !all(rows)) || error("$(test_samples_path) leaves no training or no test rows")
+    cp(test_samples_path, joinpath(folder_output, "test_samples.json"); force=true)
+    return rows
+end
+
+
+function run_training(df, folder_output, nn_setup_path, lr_list, n_run, n_epoch, batchsize; test_rows=nothing, common_out_minmax=false)
     """
     Takes in the dataframe of input parameters and output statistics along with other details,
     and runs the training, continuously saving the updated weights to file each time the test loss improves.
@@ -19,6 +39,8 @@ function run_training(df, folder_output, nn_setup_path, lr_list, n_run, n_epoch,
         'n_run' -> The number of repetitions of a given number of epochs for a fixed learning rate.
         'n_epoch' -> The number of epochs for each of the above runs.
         'batchsize' -> The batchsize for calculating gradients.
+        'test_rows' -> The test rows (e.g. from held_out_rows); if nothing, a random 20% of the rows.
+        'common_out_minmax' -> One min/max for all outputs (PCA coefficients: the loss is then the MSE of the decoded output).
     """ 
 
     # extracts parameter labels
@@ -27,6 +49,7 @@ function run_training(df, folder_output, nn_setup_path, lr_list, n_run, n_epoch,
     in_array, out_array = EmulatorsTrainer.extract_input_output_df(df)
     in_minmax = EmulatorsTrainer.get_minmax_in(df, array_pars_in)
     out_minmax = EmulatorsTrainer.get_minmax_out(out_array)
+    common_out_minmax && (out_minmax .= [minimum(out_minmax[:, 1]) maximum(out_minmax[:, 2])])
     npzwrite(joinpath(folder_output, "inminmax.npy"), in_minmax)
     npzwrite(joinpath(folder_output, "outminmax.npy"), out_minmax)
     EmulatorsTrainer.maximin_df!(df, in_minmax, out_minmax)
@@ -42,7 +65,13 @@ function run_training(df, folder_output, nn_setup_path, lr_list, n_run, n_epoch,
 
     # initializes the minimization and calculates initial training/test losses
     mlpd = AbstractCosmologicalEmulators._get_nn_simplechains(NN_dict)
-    X, Y, Xtest, Ytest = EmulatorsTrainer.getdata(df)
+    if test_rows === nothing
+        X, Y, Xtest, Ytest = EmulatorsTrainer.getdata(df)
+    else
+        X, Y = EmulatorsTrainer.extract_input_output_df(df[.!test_rows, :])
+        Xtest, Ytest = EmulatorsTrainer.extract_input_output_df(df[test_rows, :])
+        X, Y, Xtest, Ytest = Float64.(X), Float64.(Y), Float64.(Xtest), Float64.(Ytest)  # as getdata
+    end
     p = SimpleChains.init_params(mlpd)
     G = SimpleChains.alloc_threaded_grad(mlpd)
     mlpdloss = SimpleChains.add_loss(mlpd, SquaredLoss(Y))

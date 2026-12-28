@@ -55,6 +55,10 @@ config = ArgParseSettings()
     help = "Specify (comma separated) the different learning rates to iterate through."
     arg_type = String
     required = true
+    "--test_samples"
+    help = "Specify (if desired) the held-out samples file of camb/prepare_isitide.py (test_samples.json); otherwise a random 20% of the samples."
+    arg_type = String
+    default = nothing
 end
 parsed_args = parse_args(config)
 spectrum_kind = parsed_args["spectrum"]
@@ -114,7 +118,7 @@ subdirs = readdir(dataset_directory)
 n_samples = length(subdirs)
 example_param_dict = JSON.parsefile(joinpath(dataset_directory, subdirs[1], "capse_dict.json"))
 # Input order: the standard parameters present in the samples, then any extra ones (sorted)
-standard_params = ["ln10As", "ns", "H0", "ombh2", "omch2", "tau", "Mnu", "w0", "wa"]
+standard_params = ["ln10As", "ns", "H0", "ombh2", "omch2", "omch2_early", "tau", "Mnu", "w0", "wa"]  # omch2_early: option B, for omch2
 param_names = vcat(filter(param -> haskey(example_param_dict, param), standard_params),
                    sort(filter(param -> !(param in standard_params), collect(keys(example_param_dict)))))
 if param_names[1] != "ln10As" || param_names[6] != "tau"
@@ -154,4 +158,5 @@ df.observable = [targets[i, :] for i in 1:n_samples]
 npzwrite(joinpath(save_directory, "l.npy"), nodes)
 
 # Now runs the training itself
-run_training(df, save_directory, network_architecture_path, learning_rates, n_run, n_epoch, batchsize)
+test_rows = parsed_args["test_samples"] === nothing ? nothing : held_out_rows(subdirs, parsed_args["test_samples"], save_directory)
+run_training(df, save_directory, network_architecture_path, learning_rates, n_run, n_epoch, batchsize; test_rows=test_rows)
